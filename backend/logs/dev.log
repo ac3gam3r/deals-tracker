@@ -1,0 +1,46 @@
+﻿npm : npm error code ENOENT
+At line:4 char:5
++     npm run dev *>&1 | Out-File -FilePath $logFile -Encoding utf8 -Ap ...
++     ~~~~~~~~~~~~~~~~
+    + CategoryInfo          : NotSpecified: (npm error code ENOENT:String) [], RemoteException
+    + FullyQualifiedErrorId : NativeCommandError
+ 
+npm error syscall open
+npm error path C:\Users\mohan\Documents\package.json
+npm error errno -4058
+npm error enoent Could not read package.json: Error: ENOENT: no such file or directory, open 'C:\Users\mohan\Documents\package.json'
+npm error enoent This is related to npm not being able to find a file.
+npm error enoent
+npm error A complete log of this run can be found in: C:\Users\mohan\AppData\Local\npm-cache\_logs\2025-09-19T03_57_36_537Z-debug-0.log
+
+> deals-tracker-backend@0.1.0 dev
+> ts-node-dev --respawn --transpile-only src/index.ts
+
+[INFO] 23:57:57 ts-node-dev ver. 2.0.0 (using ts-node ver. 10.9.2, typescript ver. 4.9.5)
+Starting scheduler with */60 * * * *
+Server running on port 4000
+[0mGET /health [32m200[0m 1.564 ms - 11[0m
+[0mGET /observations?page=1&limit=5 [32m200[0m 5.398 ms - 30[0m
+[0mPOST /sites/test-selectors [32m200[0m 435.743 ms - 24[0m
+Scheduled scrape starting
+npm : Scheduled scrape error elementHandle.$: Unexpected token "" while parsing css selector "". Did you mean to CSS.escape it?
+At line:5 char:5
++     npm run dev *>&1 | Out-File -FilePath $logFile -Encoding utf8 -Ap ...
++     ~~~~~~~~~~~~~~~~
+    + CategoryInfo          : NotSpecified: (Scheduled scrap... CSS.escape it?:String) [], RemoteException
+    + FullyQualifiedErrorId : NativeCommandError
+ 
+    at runFullScrapeOnce (F:\Projects\deals-tracker\backend\src\scraper.ts:70:40)
+    at Task._execution (F:\Projects\deals-tracker\backend\src\scheduler.ts:12:23) {
+  name: 'Error'
+}
+
+> deals-tracker-backend@0.1.0 dev
+> ts-node-dev --respawn --transpile-only src/index.ts
+
+[INFO] 00:21:15 ts-node-dev ver. 2.0.0 (using ts-node ver. 10.9.2, typescript ver. 4.9.5)
+
+> deals-tracker-backend@0.1.0 dev
+> ts-node-dev --respawn --transpile-only src/index.ts
+
+[INFO] 00:24:25 ts-node-dev ver. 2.0.0 (using ts-node ver. 10.9.2, typescript ver. 4.9.5)

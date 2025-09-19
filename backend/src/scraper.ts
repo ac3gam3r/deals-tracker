@@ -9,13 +9,14 @@ export async function runFullScrapeOnce() {
   const sites = await prisma.site.findMany({ where: { isActive: true } });
   const items = await prisma.item.findMany({ where: { isActive: true } });
   const browser = await chromium.launch({ headless: true });
-  const results: any[] = [];
+  type ObservationRow = Awaited<ReturnType<typeof prisma.observation.create>>;
+  const results: ObservationRow[] = [];
 
   for (const site of sites) {
     // robots (simple parser)
     try {
       const robotsUrl = new URL('/robots.txt', site.baseUrl).toString();
-      const rtxt = await axios.get(robotsUrl, { timeout: 5000 }).then(r => r.data).catch(() => '');
+  const rtxt = await axios.get(robotsUrl, { timeout: 5000 }).then((r: any) => r.data).catch(() => '');
       if (rtxt) {
         const disallowed = parseRobotsForDisallow(rtxt, '*');
         const testPath = site.searchTemplate ? new URL(site.searchTemplate.replace('{{query}}', ''), site.baseUrl).pathname : new URL(site.baseUrl).pathname;
@@ -31,16 +32,24 @@ export async function runFullScrapeOnce() {
     const context = await browser.newContext({ userAgent: randomUserAgent() });
     const page = await context.newPage();
 
+    function safeSelector(s?: string | null) {
+      if (!s) return null;
+      const t = s.trim();
+      return t.length ? t : null;
+    }
+
     if (site.type === 'product') {
       // open baseUrl directly
       await page.goto(site.baseUrl, { timeout: 30000 });
-      const selectors = site.selectors as any;
-      const title = await page.textContent(selectors.title || 'title');
-      const priceText = selectors.price ? await page.textContent(selectors.price).catch(() => '') : '';
+  const selectors = JSON.parse(site.selectors || '{}') as { title?: string; price?: string; link?: string; list?: string; priceRegex?: string };
+  const titleSel = safeSelector(selectors.title) || 'title';
+  const priceSel = safeSelector(selectors.price);
+  const title = await page.textContent(titleSel);
+  const priceText = priceSel ? await page.textContent(priceSel).catch(() => '') : '';
       const parsed = parsePrice(priceText || '', selectors.priceRegex);
       const productLink = site.baseUrl;
       // match against items
-      for (const item of items) {
+  for (const item of items) {
         const score = matchScore(item.name, title || '');
         if (score >= 0.6) {
           const obs = await prisma.observation.create({ data: {
@@ -59,19 +68,23 @@ export async function runFullScrapeOnce() {
     } else {
       // search/list
       const template = site.searchTemplate || site.baseUrl;
-      for (const item of items) {
+  for (const item of items) {
         const q = encodeURIComponent(item.name);
         const url = template.replace('{{query}}', q);
-        await page.goto(url, { timeout: 30000 });
-        const selectors = site.selectors as any;
-        const listSel = selectors.list || 'body';
-        const nodes = await page.$$(listSel);
-        for (const node of nodes.slice(0, site.maxPages || 1)) {
-            const titleEl = await node.$(selectors.title || '');
-            const title = titleEl ? (await titleEl.textContent()) || '' : '';
-            const priceEl = await node.$(selectors.price || '');
-            const priceText = priceEl ? (await priceEl.textContent()) || '' : '';
-            const linkEl = await node.$(selectors.link || 'a');
+    await page.goto(url, { timeout: 30000 });
+  const selectors = JSON.parse(site.selectors || '{}') as { title?: string; price?: string; link?: string; list?: string; priceRegex?: string };
+  const listSel = safeSelector(selectors.list) || 'body';
+  const nodes = await page.$$(listSel);
+    const limit = Math.max(1, site.maxPages || 1);
+  for (const node of nodes.slice(0, limit)) {
+  const titleSel = safeSelector(selectors.title);
+  const priceSel = safeSelector(selectors.price);
+  const linkSel = safeSelector(selectors.link);
+  const titleEl = titleSel ? await node.$(titleSel) : null;
+  const title = titleEl ? (await titleEl.textContent()) || '' : '';
+  const priceEl = priceSel ? await node.$(priceSel) : null;
+  const priceText = priceEl ? (await priceEl.textContent()) || '' : '';
+  const linkEl = linkSel ? await node.$(linkSel) : await node.$('a');
           let link = linkEl ? await linkEl.getAttribute('href') : null;
           if (link && !link.startsWith('http')) link = new URL(link, site.baseUrl).toString();
           const parsed = parsePrice(priceText || '', selectors.priceRegex);
@@ -115,7 +128,7 @@ export async function runFullScrapeOnce() {
                     oldPrice: last.price,
                     newPrice: parsed.price
                   }});
-                  import('./notify').then(m => m.notifyAlert(alert)).catch(() => {});
+                  import('./notify.js').then(m => m.notifyAlert(alert)).catch(() => {});
                 }
               } else if (!last) {
                 const newAlert = await prisma.alert.create({ data: {
@@ -124,7 +137,7 @@ export async function runFullScrapeOnce() {
                   productLink,
                   alertType: 'NEW_MATCH'
                 }});
-                import('./notify').then(m => m.notifyAlert(newAlert)).catch(() => {});
+                import('./notify.js').then(m => m.notifyAlert(newAlert)).catch(() => {});
               }
             }
           }

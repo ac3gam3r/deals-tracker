@@ -1,6 +1,7 @@
 import webpush from 'web-push';
 import nodemailer from 'nodemailer';
 import prisma from './prismaClient';
+import type { Prisma } from '@prisma/client';
 
 const VAPID_PUBLIC = process.env.WEB_PUSH_PUBLIC;
 const VAPID_PRIVATE = process.env.WEB_PUSH_PRIVATE;
@@ -10,7 +11,10 @@ if (VAPID_PUBLIC && VAPID_PRIVATE) {
   webpush.setVapidDetails(WEB_PUSH_SUBJECT, VAPID_PUBLIC, VAPID_PRIVATE);
 }
 
-async function sendNotificationWithRetry(sub: any, payload: any, retries = 2) {
+type PushSub = Awaited<ReturnType<typeof prisma.pushSubscription.findUnique>> | Awaited<ReturnType<typeof prisma.pushSubscription.findFirst>> | null;
+
+async function sendNotificationWithRetry(sub: PushSub, payload: any, retries = 2) {
+  if (!sub) throw new Error('subscription missing');
   const push = JSON.parse(sub.keys);
   try {
     await webpush.sendNotification(push, JSON.stringify(payload));
@@ -34,10 +38,10 @@ export async function sendWebPush(payload: any) {
   if (!VAPID_PUBLIC || !VAPID_PRIVATE) return;
   const subs = await prisma.pushSubscription.findMany();
   const toPrune: number[] = [];
-  await Promise.all(subs.map(async s => {
-    try {
+  await Promise.all(subs.map(async (s: PushSub) => {
+      try {
       const res = await sendNotificationWithRetry(s, payload);
-      if (res === 'prune') toPrune.push(s.id);
+      if (res === 'prune' && s) toPrune.push(s.id);
     } catch (e) {
       console.warn('push failed', e);
     }
@@ -57,8 +61,10 @@ export async function sendEmailAlert(subject: string, text: string) {
   await transporter.sendMail({ from: process.env.SMTP_USER || 'no-reply@example.com', to: process.env.ALERT_EMAIL || process.env.SMTP_USER, subject, text });
 }
 
-function formatAlertMessage(alert: any) {
-  const title = alert.title || `Item ${alert.itemId}`;
+type AlertRow = Awaited<ReturnType<typeof prisma.alert.findUnique>> | Awaited<ReturnType<typeof prisma.alert.findFirst>> | any;
+
+function formatAlertMessage(alert: AlertRow) {
+  const title = (alert as any).title || `Item ${alert.itemId}`;
   const body = alert.alertType === 'PRICE_DROP'
     ? `Price dropped from ${alert.oldPrice} to ${alert.newPrice}`
     : `New match found`;
@@ -66,7 +72,7 @@ function formatAlertMessage(alert: any) {
   return { title, body, url };
 }
 
-export async function notifyAlert(alert: any) {
+export async function notifyAlert(alert: AlertRow) {
   const msg = formatAlertMessage(alert);
   const payload = { title: msg.title, body: msg.body, url: msg.url, alert };
   await sendWebPush(payload).catch(() => {});

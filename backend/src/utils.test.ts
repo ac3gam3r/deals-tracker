@@ -1,7 +1,7 @@
 import { parsePrice, matchScore } from './utils';
 
 // Basic tests - run with node --test
-if (import.meta.url === `file://${process.argv[1]}`) {
+if (require.main === module) {
   console.log('Run tests via `node --test`');
 }
 

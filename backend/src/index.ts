@@ -18,7 +18,7 @@ app.get('/items', async (req, res) => {
   const limit = Math.min(parseInt((req.query.limit as string) || '50'), 200);
   const skip = (page - 1) * limit;
   const q = (req.query.q as string) || undefined;
-  const where = q ? { OR: [{ name: { contains: q, mode: 'insensitive' } }, { tags: { contains: q, mode: 'insensitive' } }] } : {};
+  const where = q ? { OR: [{ name: { contains: q, mode: 'insensitive' } }, { tags: { contains: q, mode: 'insensitive' } }] } : undefined;
   const items = await prisma.item.findMany({ where: where as any, orderBy: { createdAt: 'desc' }, skip, take: limit });
   res.json({ page, limit, data: items });
 });
@@ -34,7 +34,7 @@ app.get('/sites', async (req, res) => {
   const limit = Math.min(parseInt((req.query.limit as string) || '50'), 200);
   const skip = (page - 1) * limit;
   const q = (req.query.q as string) || undefined;
-  const where = q ? { OR: [{ name: { contains: q, mode: 'insensitive' } }, { baseUrl: { contains: q, mode: 'insensitive' } }] } : {};
+  const where = q ? { OR: [{ name: { contains: q, mode: 'insensitive' } }, { baseUrl: { contains: q, mode: 'insensitive' } }] } : undefined;
   const sites = await prisma.site.findMany({ where: where as any, orderBy: { createdAt: 'desc' }, skip, take: limit });
   res.json({ page, limit, data: sites });
 });
@@ -71,7 +71,7 @@ app.post('/unsubscribe', async (req, res) => {
 });
 
 // Admin: list subscriptions
-import { listSubscriptions, sendTestNotification } from './notify';
+import { listSubscriptions, sendTestNotification } from './notify.js';
 app.get('/admin/subscriptions', async (req, res) => {
   const subs = await listSubscriptions();
   res.json(subs);
@@ -93,7 +93,7 @@ app.post('/alerts/:id/notify', async (req, res) => {
   const alert = await prisma.alert.findUnique({ where: { id } });
   if (!alert) return res.status(404).json({ error: 'not found' });
   try {
-    const { notifyAlert } = await import('./notify');
+  const { notifyAlert } = await import('./notify.js');
     await notifyAlert(alert);
     res.json({ ok: true });
   } catch (e) {
