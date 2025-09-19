@@ -71,7 +71,7 @@ app.post('/unsubscribe', async (req, res) => {
 });
 
 // Admin: list subscriptions
-import { listSubscriptions, sendTestNotification } from './notify.js';
+import { listSubscriptions, sendTestNotification } from './notify';
 app.get('/admin/subscriptions', async (req, res) => {
   const subs = await listSubscriptions();
   res.json(subs);
@@ -93,7 +93,7 @@ app.post('/alerts/:id/notify', async (req, res) => {
   const alert = await prisma.alert.findUnique({ where: { id } });
   if (!alert) return res.status(404).json({ error: 'not found' });
   try {
-  const { notifyAlert } = await import('./notify.js');
+  const { notifyAlert } = await import('./notify');
     await notifyAlert(alert);
     res.json({ ok: true });
   } catch (e) {

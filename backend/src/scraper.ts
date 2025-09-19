@@ -29,23 +29,37 @@ export async function runFullScrapeOnce() {
       console.warn('robots check failed', e);
     }
 
-    const context = await browser.newContext({ userAgent: randomUserAgent() });
-    const page = await context.newPage();
+  const context = await browser.newContext({ userAgent: randomUserAgent() });
+  const page = await context.newPage();
 
     function safeSelector(s?: string | null) {
       if (!s) return null;
-      const t = s.trim();
+      const t = String(s).trim();
       return t.length ? t : null;
+    }
+
+    async function safeQuery(el: any, sel?: string | null) {
+      if (!sel) return null;
+      try {
+        return await el.$(sel);
+      } catch (e) {
+        return null;
+      }
     }
 
     if (site.type === 'product') {
       // open baseUrl directly
       await page.goto(site.baseUrl, { timeout: 30000 });
-  const selectors = JSON.parse(site.selectors || '{}') as { title?: string; price?: string; link?: string; list?: string; priceRegex?: string };
+  let selectors: { title?: string; price?: string; link?: string; list?: string; priceRegex?: string } = {};
+  try {
+    selectors = JSON.parse(site.selectors || '{}');
+  } catch (e) {
+    selectors = {};
+  }
   const titleSel = safeSelector(selectors.title) || 'title';
   const priceSel = safeSelector(selectors.price);
-  const title = await page.textContent(titleSel);
-  const priceText = priceSel ? await page.textContent(priceSel).catch(() => '') : '';
+  const title = titleSel ? (await page.textContent(titleSel).catch(() => '') ) : '';
+  const priceText = priceSel ? (await page.textContent(priceSel).catch(() => '')) : '';
       const parsed = parsePrice(priceText || '', selectors.priceRegex);
       const productLink = site.baseUrl;
       // match against items
@@ -72,19 +86,31 @@ export async function runFullScrapeOnce() {
         const q = encodeURIComponent(item.name);
         const url = template.replace('{{query}}', q);
     await page.goto(url, { timeout: 30000 });
-  const selectors = JSON.parse(site.selectors || '{}') as { title?: string; price?: string; link?: string; list?: string; priceRegex?: string };
+  let selectors: { title?: string; price?: string; link?: string; list?: string; priceRegex?: string } = {};
+  try {
+    selectors = JSON.parse(site.selectors || '{}');
+  } catch (e) {
+    selectors = {};
+  }
   const listSel = safeSelector(selectors.list) || 'body';
-  const nodes = await page.$$(listSel);
+  let nodes: any[] = [];
+  try {
+    nodes = await page.$$(listSel);
+  } catch (e) {
+    nodes = [];
+  }
     const limit = Math.max(1, site.maxPages || 1);
   for (const node of nodes.slice(0, limit)) {
   const titleSel = safeSelector(selectors.title);
   const priceSel = safeSelector(selectors.price);
   const linkSel = safeSelector(selectors.link);
-  const titleEl = titleSel ? await node.$(titleSel) : null;
-  const title = titleEl ? (await titleEl.textContent()) || '' : '';
-  const priceEl = priceSel ? await node.$(priceSel) : null;
-  const priceText = priceEl ? (await priceEl.textContent()) || '' : '';
-  const linkEl = linkSel ? await node.$(linkSel) : await node.$('a');
+  const titleEl = await safeQuery(node, titleSel);
+  const title = titleEl ? (await titleEl.textContent().catch(() => '')) || '' : '';
+  const priceEl = await safeQuery(node, priceSel);
+  const priceText = priceEl ? (await priceEl.textContent().catch(() => '')) || '' : '';
+  let linkEl = null;
+  if (linkSel) linkEl = await safeQuery(node, linkSel);
+  if (!linkEl) linkEl = await safeQuery(node, 'a');
           let link = linkEl ? await linkEl.getAttribute('href') : null;
           if (link && !link.startsWith('http')) link = new URL(link, site.baseUrl).toString();
           const parsed = parsePrice(priceText || '', selectors.priceRegex);

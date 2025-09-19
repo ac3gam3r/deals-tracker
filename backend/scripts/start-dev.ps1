@@ -16,17 +16,16 @@ try {
     $connections = Get-NetTCPConnection -LocalPort $port -ErrorAction Stop
     if ($connections) { $pidList = $connections | Select-Object -ExpandProperty OwningProcess | Sort-Object -Unique }
 } catch {
-    $listeners = & netstat -ano | findstr ":$port" 2>$null
+    # Fallback: use netstat and Select-String to avoid shell parsing issues with ':' and variable interpolation
+    $pattern = ":" + $port
+    $listeners = netstat -ano | Select-String -SimpleMatch $pattern | ForEach-Object { $_.Line }
     if ($listeners) {
-        $lines = $listeners -split "\r?\n" | Where-Object { $_ -match '\S' }
+        $lines = $listeners | Where-Object { $_ -match '\S' }
         foreach ($ln in $lines) {
-            # parse the netstat/findstr line by splitting on whitespace and take the last column as PID
-            $parts = $ln -split '\s+'
+            $parts = $ln -split '\s+' | Where-Object { $_ -ne '' }
             if ($parts.Length -gt 0) {
-                $pidCandidate = $parts[-1].Trim()
-                if ($pidCandidate -match '^\d+$') {
-                    $pidList += $pidCandidate
-                }
+                $candidate = $parts[-1].Trim()
+                if ($candidate -match '^\d+$') { $pidList += $candidate }
             }
         }
         $pidList = $pidList | Sort-Object -Unique
